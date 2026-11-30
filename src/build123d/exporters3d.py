@@ -940,11 +940,11 @@ def export_png(  # pylint: disable=too-many-arguments, too-many-positional-argum
     highlight, so none turns white, and a face that looks straight at the
     camera comes out a little brighter than its color.
 
-    The picture is the page :class:`~exporters.ExportSVG` writes for the
-    shape's :meth:`~topology.Mixin3D.drawing_view` with the same arguments,
-    drawn at dpi: the same view, scale, margin and size on paper, with the
-    lines on the picture's edges. Given a size instead, the page is scaled to
-    fit in it.
+    The picture covers the same area as the page :class:`~exporters.ExportSVG`
+    writes for the shape's :meth:`~topology.Mixin3D.drawing_view` with the
+    same arguments, and is drawn at dpi: the same view, scale, margin and size
+    on paper. Placed behind the SVG's lines, the picture has them on its
+    edges. Given a size instead, the page is scaled to fit in it.
 
     OpenGL draws only with a display: on Linux without one, run under a virtual
     X server, such as with ``xvfb-run``. On macOS, call it from the main thread.
