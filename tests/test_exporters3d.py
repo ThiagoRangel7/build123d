@@ -557,8 +557,10 @@ def test_export_png_colors(tmp_path):
     on_black = picture(tmp_path, red_box(), background="black")
     assert max(on_black.getpixel((0, 0))) < 13
 
+    # Yellow, as in OCP CAD Viewer, not white; Microsoft's OpenGL 1.1 on
+    # Windows draws it brighter, with as much green as red
     default = picture(tmp_path, Box(2, 1, 1)).getpixel((30, 20))
-    assert default[0] > default[1] > default[2]  # yellow, as in OCP CAD Viewer
+    assert default[0] >= default[1] > 2 * default[2]
 
     clear = picture(tmp_path, red_box(alpha=0.3)).getpixel((30, 20))
     assert clear[1] > green + 25  # the white background shows through

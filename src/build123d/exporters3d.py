@@ -75,6 +75,7 @@ from OCP.Interface import Interface_Static
 from OCP.Message import Message, Message_Gravity, Message_ProgressRange
 from OCP.OpenGl import OpenGl_GraphicDriver
 from OCP.Prs3d import Prs3d_LineAspect
+from OCP.Quantity import Quantity_Color, Quantity_NameOfColor
 from OCP.RWGltf import RWGltf_CafWriter
 from OCP.STEPCAFControl import STEPCAFControl_Controller, STEPCAFControl_Writer
 from OCP.STEPControl import STEPControl_Controller, STEPControl_StepModelType
@@ -832,10 +833,13 @@ def _shaded_image(  # pylint: disable=too-many-arguments, too-many-positional-ar
     view.ChangeRenderingParams().NbMsaaSamples = 8
 
     # OpenCascade's default material is shiny: lit from the camera, a face that
-    # looks straight at it would come out white
+    # looks straight at it would come out white. A user-defined one without its
+    # highlight turns no face white and scales each part's color as OpenCascade
+    # does, which keeps the faces of an isometric view close to that color
     material = Graphic3d_MaterialAspect(
-        Graphic3d_NameOfMaterial.Graphic3d_NameOfMaterial_Plastered
+        Graphic3d_NameOfMaterial.Graphic3d_NameOfMaterial_UserDefined
     )
+    material.SetSpecularColor(Quantity_Color(Quantity_NameOfColor.Quantity_NOC_BLACK))
     edges = (
         None
         if line_color is None
@@ -932,8 +936,9 @@ def export_png(  # pylint: disable=too-many-arguments, too-many-positional-argum
     Write a shaded picture of a shape or assembly to a PNG file, drawn by
     OpenCascade's own renderer with OpenGL and nothing shown on screen. Each
     part of an assembly is drawn at its place in the assembly, in its own color
-    or the one it inherits, with its alpha as transparency. Its faces are matte,
-    so a face that looks straight at the camera keeps its color.
+    or the one it inherits, with its alpha as transparency. Its faces have no
+    highlight, so none turns white, and a face that looks straight at the
+    camera comes out a little brighter than its color.
 
     The picture is the page :class:`~exporters.ExportSVG` writes for the
     shape's :meth:`~topology.Mixin3D.drawing_view` with the same arguments,
