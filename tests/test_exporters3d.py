@@ -619,7 +619,7 @@ def test_export_png_default_view(tmp_path):
 
 
 def test_export_png_scale(tmp_path):
-    """At a scale, the picture is ExportSVG's page at dpi: a 10 mm cube seen from
+    """At a scale, the picture is ExportSVG's view box at dpi: a 10 mm cube seen from
     the front at 254 dpi, 10 pixels a millimetre, takes 100 pixels, plus 0.9 for
     half the 0.09 mm line on each side, plus the margin, which isn't scaled"""
     path = tmp_path / "cube.png"
@@ -638,7 +638,7 @@ def test_export_png_scale(tmp_path):
     ids=["wide", "tall"],
 )
 def test_export_png_matches_svg(tmp_path, viewpoint, up):
-    """Given ExportSVG's arguments, the picture is the SVG's page drawn at dpi:
+    """Given ExportSVG's arguments, the picture is the SVG's view box drawn at dpi:
     the same size on paper, with drawing_view's lines on the picture's edges,
     the default look_at included"""
     base = Box(30, 20, 5)
@@ -652,11 +652,11 @@ def test_export_png_matches_svg(tmp_path, viewpoint, up):
     drawing = ExportSVG(scale=scale, margin=margin)
     drawing.add_shape(visible)
     drawing.write(tmp_path / "view.svg")
-    page = ET.parse(tmp_path / "view.svg").getroot().attrib
+    svg = ET.parse(tmp_path / "view.svg").getroot().attrib
     width, height = (
-        float(page[side].removesuffix("mm")) for side in ("width", "height")
+        float(svg[side].removesuffix("mm")) for side in ("width", "height")
     )
-    left, top = (float(value) for value in page["viewBox"].split()[:2])
+    left, top = (float(value) for value in svg["viewBox"].split()[:2])
 
     path = tmp_path / "view.png"
     assert export_png(

@@ -103,7 +103,7 @@ from threejs_materials import PbrProperties, inject_materials
 
 from build123d.build_constants import UNITS_PER_METER
 from build123d.build_enums import PrecisionMode, Unit
-from build123d.exporters import Export2D, _page, unit_conversion_scale
+from build123d.exporters import Export2D, _view_box, unit_conversion_scale
 from build123d.geometry import (
     TOLERANCE,
     BoundBox,
@@ -940,11 +940,12 @@ def export_png(  # pylint: disable=too-many-arguments, too-many-positional-argum
     highlight, so none turns white, and a face that looks straight at the
     camera comes out a little brighter than its color.
 
-    The picture covers the same area as the page :class:`~exporters.ExportSVG`
-    writes for the shape's :meth:`~topology.Mixin3D.drawing_view` with the
-    same arguments, and is drawn at dpi: the same view, scale, margin and size
-    on paper. Placed behind the SVG's lines, the picture has them on its
-    edges. Given a size instead, the page is scaled to fit in it.
+    The picture covers the same area as the view box of the SVG
+    :class:`~exporters.ExportSVG` writes for the shape's
+    :meth:`~topology.Mixin3D.drawing_view` with the same arguments, and is
+    drawn at dpi: the same view, scale, margin and size on paper. Placed behind
+    the SVG's lines, the picture has them on its edges. Given a size instead,
+    the view box is scaled to fit in it.
 
     OpenGL draws only with a display: on Linux without one, run under a virtual
     X server, such as with ``xvfb-run``. On macOS, call it from the main thread.
@@ -962,23 +963,23 @@ def export_png(  # pylint: disable=too-many-arguments, too-many-positional-argum
             drawing_view. Defaults to (0, 0, 1).
         look_at (VectorLike, optional): point the view is centred on, as in
             drawing_view. Defaults to None (center of shape).
-        unit (Unit, optional): unit of the page, as in ExportSVG.
-            Defaults to Unit.MM.
-        scale (float, optional): page units per model unit, as in ExportSVG.
+        unit (Unit, optional): unit of the view box's size on paper, as in
+            ExportSVG. Defaults to Unit.MM.
+        scale (float, optional): size on paper per model unit, as in ExportSVG.
             Defaults to 1.
-        margin (float, optional): empty border around the shape, in page
-            units, as in ExportSVG. Defaults to 0.
+        margin (float, optional): empty border around the shape on paper, as in
+            ExportSVG. Defaults to 0.
         fit_to_stroke (bool, optional): whether the border also fits half the
             line weight, as in ExportSVG. Defaults to True.
         line_color (ColorLike, optional): color of the edges between faces, or
             None to leave them out. Defaults to "black".
         line_weight (float, optional): width of the edges in millimetres, as in
             ExportSVG. Defaults to Export2D.DEFAULT_LINE_WEIGHT.
-        dpi (float, optional): pixels per inch of the page, which the PNG
-            records. Defaults to 96, at which browsers show an SVG.
+        dpi (float, optional): pixels per inch of the view box's size on paper,
+            which the PNG records. Defaults to 96, at which browsers show an SVG.
         size (tuple[int, int], optional): picture width and height in pixels,
-            the page scaled to fit in them, in their middle; scale is then not
-            used. Defaults to None, the page's size at dpi.
+            the view box scaled to fit in them, in their middle; scale is then
+            not used. Defaults to None, the view box's size at dpi.
         background (ColorLike, optional): background color. Defaults to "white".
 
     Raises:
@@ -1011,16 +1012,16 @@ def export_png(  # pylint: disable=too-many-arguments, too-many-positional-argum
     to_frame.SetTransformation(gp_Ax3(frame))
     bounds = BoundBox(to_export.wrapped.Moved(TopLoc_Location(to_frame)))
     stroke = line_weight if fit_to_stroke else 0
-    pixels_per_page_unit = dpi / unit_conversion_scale(Unit.IN, unit)
+    pixels_per_unit = dpi / unit_conversion_scale(Unit.IN, unit)
     if size is not None:
-        # The largest scale whose page fits in size
-        room = [side / pixels_per_page_unit - 2 * margin - stroke for side in size]
+        # The largest scale whose view box fits in size
+        room = [side / pixels_per_unit - 2 * margin - stroke for side in size]
         if min(room) <= 0:
             raise ValueError(f"a margin of {margin} leaves no room in {size} pixels")
         extents = (bounds.size.X, bounds.size.Y)
         scale = min((r / e for r, e in zip(room, extents) if e > 0), default=scale)
-    left, top, width, height = _page(bounds, scale, margin, stroke)
-    pixels = scale * pixels_per_page_unit
+    left, top, width, height = _view_box(bounds, scale, margin, stroke)
+    pixels = scale * pixels_per_unit
     if size is None:
         size = (
             max(1, ceil(round(width * pixels, 6))),

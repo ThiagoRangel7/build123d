@@ -266,21 +266,22 @@ def unit_conversion_scale(from_unit: Unit, to_unit: Unit) -> float:
     return result
 
 
-def _page(
+def _view_box(
     bounds: BoundBox, scale: float, margin: float, line_weight: float
 ) -> tuple[float, float, float, float]:
-    """The page ExportSVG writes around bounds, which export_png draws too
+    """The view box of the SVG ExportSVG writes around bounds, which export_png
+    covers too
 
     Args:
         bounds (BoundBox): the drawing's bounds, in model units
-        scale (float): page units per model unit
-        margin (float): empty border, in page units
+        scale (float): size on paper per model unit
+        margin (float): empty border, on paper
         line_weight (float): the widest line, half of which the border also
             fits; 0 to fit the lines' centres
 
     Returns:
-        tuple[float, float, float, float]: the page's left, top (largest y),
-        width and height, in model units
+        tuple[float, float, float, float]: the SVG's view box: its left, top
+        (largest y), width and height, in model units
     """
     view_margin = (margin + line_weight / 2) / scale
     return (
@@ -1653,7 +1654,9 @@ class ExportSVG(Export2D):
             if self.fit_to_stroke
             else 0
         )
-        left, top, width, height = _page(bb, self.scale, self.margin, max_line_weight)
+        left, top, width, height = _view_box(
+            bb, self.scale, self.margin, max_line_weight
+        )
         view_left = round(left, self.precision)
         view_top = round(-top, self.precision)
         view_width = round(width, self.precision)

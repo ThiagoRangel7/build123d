@@ -307,12 +307,12 @@ A shaded picture of the same view takes the same arguments:
 ``drawing_view``'s camera and ``ExportSVG``'s ``unit``, ``scale``,
 ``margin``, ``fit_to_stroke`` and ``line_weight``, plus ``dpi``.
 :func:`~exporters3d.export_png` then draws a shaded picture of the same
-area as the page ``ExportSVG`` writes, at that resolution, which the PNG
+area as the view box ``ExportSVG`` writes, at that resolution, which the PNG
 records. The SVG stays vector. Placed behind the SVG's lines, the picture
 is the same size on paper and has them on its edges. Dimensions, labels or
-a sheet frame added to the SVG make its page larger than the PNG, which
-keeps the page of the shape's own lines; the two line up when the PNG is
-placed at that page's corner, not the SVG's.
+a sheet frame added to the SVG make its view box larger than the PNG, which
+keeps the view box of the shape's own lines; the two line up when the PNG is
+placed at that view box's corner, not the SVG's.
 
 .. literalinclude:: /how_to/import_export.py
     :language: build123d
