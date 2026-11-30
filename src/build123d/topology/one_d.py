@@ -839,6 +839,23 @@ def _merge_edges(edges: list[Edge], tolerance: float) -> list[Edge]:
     return merged
 
 
+def _drawing_look_at(shape: Shape, look_at: VectorLike | None) -> Vector:
+    """The point a drawing view is centred on: look_at, or the shape's center"""
+    return Vector(look_at) if look_at else shape.center()
+
+
+def _drawing_frame(viewpoint: VectorLike, up: VectorLike, look_at: Vector) -> gp_Ax2:
+    """The coordinate system a drawing view projects into, which export_png
+    draws in too: its origin at viewpoint, its z axis from look_at towards
+    viewpoint and its y axis towards up. The drawing is in its x and y, with
+    look_at at (0, 0)"""
+    eye = Vector(viewpoint)
+    frame = gp_Ax2()
+    frame.SetAxis(gp_Ax1(eye.to_pnt(), (eye - look_at).normalized().to_dir()))
+    frame.SetYDirection(Vector(up).normalized().to_dir())
+    return frame
+
+
 class Mixin1D(Shape[TOPODS]):
     """Methods to add to the Edge and Wire classes"""
 
@@ -1010,11 +1027,25 @@ class Mixin1D(Shape[TOPODS]):
         summand_edges = [e for summand in summands for e in summand.edges()]
         brought = [s.wrapped for s in summands]
 
+        # An edge lying on another connects to it at the end they share, so
+        # joining would keep both, one on top of the other; a fuse merges them
+        own_edges = [] if self.is_empty else list(self.edges())
+        doubled = any(
+            shorter.is_subset_of(longer)
+            for index, summand_edge in enumerate(summand_edges)
+            for placed in own_edges + summand_edges[:index]
+            for shorter, longer in [
+                sorted((summand_edge, placed), key=lambda edge: edge.length)
+            ]
+        )
+
         if self.is_empty:  # an empty object
             if len(summands) == 1:
                 sum_shape: Edge | Wire | Shape = summands[0]
             else:
                 try:
+                    if doubled:
+                        raise ValueError("Edges lying on one another are fused")
                     sum_shape = _joined_wire(summand_edges, [], brought)
                 except (ValueError, RuntimeError, Standard_ConstructionError):
                     # pylint: disable=[no-member]
@@ -1023,6 +1054,8 @@ class Mixin1D(Shape[TOPODS]):
                         sum_shape._history.with_inputs([], brought)
         else:
             try:
+                if doubled:
+                    raise ValueError("Edges lying on one another are fused")
                 sum_shape = _joined_wire(
                     self.edges() + ShapeList(summand_edges), [self.wrapped], brought
                 )
@@ -1985,13 +2018,9 @@ class Mixin1D(Shape[TOPODS]):
         hidden_line_removal = HLRBRep_Algo()
         hidden_line_removal.Add(self.wrapped)
 
-        eye = Vector(viewpoint)
-        look_at = Vector(look_at) if look_at else self.center()
-        projection_dir: Vector = (eye - look_at).normalized()
-        up = Vector(up).normalized()
-        camera_coordinate_system = gp_Ax2()
-        camera_coordinate_system.SetAxis(gp_Ax1(eye.to_pnt(), projection_dir.to_dir()))
-        camera_coordinate_system.SetYDirection(up.to_dir())
+        camera_coordinate_system = _drawing_frame(
+            viewpoint, up, _drawing_look_at(self, look_at)
+        )
         projector = (
             HLRAlgo_Projector(camera_coordinate_system, focus)
             if focus
@@ -3322,14 +3351,16 @@ class Edge(Mixin1D[TopoDS_Edge]):
             self.wrapped,
             edge_surface,
             TopLoc_Location(),
-            *BRep_Tool.Range_s(self.wrapped),
+            float(),
+            float(),
         )
         if other is not None and not other.is_empty:
             edge_2d_curve: Geom2d_Curve = BRep_Tool.CurveOnPlane_s(
                 other.wrapped,
                 edge_surface,
                 TopLoc_Location(),
-                *BRep_Tool.Range_s(other.wrapped),
+                float(),
+                float(),
             )
             intersector = Geom2dAPI_InterCurveCurve(
                 self_2d_curve, edge_2d_curve, tolerance
@@ -4124,7 +4155,7 @@ class Edge(Mixin1D[TopoDS_Edge]):
 
         start_u = Mixin1D._to_param(self, start, "start")
 
-        new_curve = BRep_Tool.Curve_s(self.wrapped, *BRep_Tool.Range_s(self.wrapped))
+        new_curve = BRep_Tool.Curve_s(self.wrapped, float(), float())
 
         # Create an adaptor for the curve
         adaptor_curve = GeomAdaptor_Curve(new_curve)
@@ -4441,7 +4472,9 @@ class Wire(Mixin1D[TopoDS_Wire]):
         ]
         points = [BRep_Tool.Pnt_s(vertex) for vertex in vertices]
         tolerances = [BRep_Tool.Tolerance_s(vertex) for vertex in vertices]
-        tree = cKDTree(np.reshape([point.Coord() for point in points], (-1, 3)))
+        tree = cKDTree(
+            np.reshape([(point.X(), point.Y(), point.Z()) for point in points], (-1, 3))
+        )
         first = list(range(len(vertices)))
         # pairs come as (i, j) with i < j; give each j its earliest match
         for i, j in sorted(
