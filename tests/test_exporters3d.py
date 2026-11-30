@@ -693,6 +693,24 @@ def test_export_png_matches_svg(tmp_path, viewpoint, up):
     assert sum(on_edges) / len(on_edges) > 0.95
 
 
+def test_export_png_tiles(tmp_path):
+    """A picture wider than a graphics card's largest buffer, 32768 pixels on
+    an RTX 4060, is drawn whole in tiles: a plate that fills it, seen from
+    above, is its color everywhere inside, across the seams between tiles too.
+    Drawn in buffers as large as that card makes, it had a black triangle"""
+    plate = Box(340, 1, 1)
+    plate.color = Color("steelblue")
+    image = picture(
+        tmp_path, plate, viewpoint=(0, 0, 10), up=(0, 1, 0), size=(34000, 100)
+    )
+    middle = image.getpixel((17000, 50))
+    # The plate takes about 33880 x 100 pixels; as near to its color as the
+    # backgrounds in test_export_png_colors are to theirs
+    inside = image.crop((80, 10, 33920, 90))
+    for (darkest, lightest), level in zip(inside.getextrema(), middle):
+        assert level - 12 <= darkest and lightest <= level + 12
+
+
 def test_export_png_errors(tmp_path):
     """The errors users see for impossible views, sizes and shapes, and for a
     folder that doesn't exist"""

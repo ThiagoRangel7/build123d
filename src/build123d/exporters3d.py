@@ -61,9 +61,11 @@ from OCP.BinTools import BinTools, BinTools_FormatVersion
 from OCP.BRepMesh import BRepMesh_IncrementalMesh
 from OCP.BRepTools import BRepTools
 from OCP.Graphic3d import (
+    Graphic3d_BufferType,
     Graphic3d_Camera,
     Graphic3d_MaterialAspect,
     Graphic3d_NameOfMaterial,
+    Graphic3d_TypeOfLimit,
 )
 from OCP.IFSelect import IFSelect_ReturnStatus
 from OCP.IGESControl import IGESControl_Controller
@@ -91,7 +93,7 @@ from OCP.TDocStd import TDocStd_Document
 from OCP.TopExp import TopExp_Explorer
 from OCP.TopLoc import TopLoc_Location
 from OCP.TopTools import TopTools_FormatVersion
-from OCP.V3d import V3d_Viewer
+from OCP.V3d import V3d_ImageDumpOptions, V3d_Viewer
 from OCP.XCAFApp import XCAFApp_Application
 from OCP.XCAFDoc import XCAFDoc_ColorType, XCAFDoc_DocumentTool, XCAFDoc_ShapeTool
 from OCP.XSControl import XSControl_WorkSession
@@ -725,9 +727,9 @@ def _start_ns_application() -> None:  # pragma: darwin cover
 def _offscreen_window(display: Aspect_DisplayConnection) -> Aspect_Window:
     """A window for OpenGL that is never shown
 
-    OpenGL needs a window to draw for, but ``V3d_View.ToPixMap`` draws into a
-    buffer of its own of any size, so the window stays hidden and small, as in
-    OpenCascade's own offscreen viewer (``vinit -virtual``).
+    OpenGL needs a window to draw for, but ``V3d_View.ToPixMap`` draws into
+    buffers of its own, whatever the picture's size, so the window stays hidden
+    and small, as in OpenCascade's own offscreen viewer (``vinit -virtual``).
     """
     # The window classes exist only in the OCP build for their own system
     # pylint: disable=import-outside-toplevel
@@ -883,8 +885,28 @@ def _shaded_image(  # pylint: disable=too-many-arguments, too-many-positional-ar
     camera.SetUp(frame.YDirection())
     # Graphic3d_Camera's scale is the view's shorter side, in model units
     camera.SetScale(min(size) / pixels)
+
+    # OpenCascade draws a picture in one buffer as large as the picture, up
+    # to the largest the graphics device can make, and so large a buffer may
+    # leave black triangles in it or lose its antialiasing; tiles of at most
+    # 4096 pixels a side draw it cleanly, and smaller pictures in one tile.
+    # OpenCascade draws nothing with tiles larger than the device's largest
+    # buffer, and picks the tiles itself when the device tells no largest
+    options = V3d_ImageDumpOptions()
+    options.Width, options.Height = size
+    options.BufferType = Graphic3d_BufferType.Graphic3d_BT_RGB
+    options.ToAdjustAspect = True
+    largest = min(
+        driver.InquireLimit(limit)
+        for limit in (
+            Graphic3d_TypeOfLimit.Graphic3d_TypeOfLimit_MaxViewDumpSizeX,
+            Graphic3d_TypeOfLimit.Graphic3d_TypeOfLimit_MaxViewDumpSizeY,
+        )
+    )
+    if largest > 0:
+        options.TileSize = min(4096, largest)
     image = Image_AlienPixMap()
-    if not view.ToPixMap(image, *size):
+    if not view.ToPixMap(image, options):
         raise RuntimeError("OpenGL could not draw the picture")
     return image
 
