@@ -308,7 +308,10 @@ A shaded picture of the same view takes the same arguments:
 ``margin``, ``fit_to_stroke`` and ``line_weight``, plus ``dpi``.
 :func:`~exporters3d.export_png` then draws the page ``ExportSVG`` writes,
 at that resolution, which the PNG records, so the two are the same size on
-paper and the drawing's lines lie on the picture's edges.
+paper and the drawing's lines lie on the picture's edges. Dimensions,
+labels or a sheet frame added to the SVG make its page larger than the
+PNG, which keeps the page of the shape's own lines; the two line up when
+the PNG is placed at that page's corner, not the SVG's.
 
 .. literalinclude:: /how_to/import_export.py
     :language: build123d
